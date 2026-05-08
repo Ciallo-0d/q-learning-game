@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Q-Learning 强化学习迷宫游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #eee;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #aaa;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .main-layout {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .left-panel {
+            flex: 1;
+            min-width: 350px;
+            max-width: 500px;
+        }
+
+        .right-panel {
+            flex: 1;
+            min-width: 350px;
+            max-width: 600px;
+        }
+
+        .panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .panel-title {
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            color: #00d4ff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .btn-start { background: linear-gradient(135deg, #00b894, #00cec9); }
+        .btn-pause { background: linear-gradient(135deg, #fdcb6e, #e17055); }
+        .btn-stop { background: linear-gradient(135deg, #d63031, #e84393); }
+        .btn-reset { background: linear-gradient(135deg, #6c5ce7, #a29bfe); }
+        .btn-speed { background: linear-gradient(135deg, #0984e3, #74b9ff); }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .stat-card {
+            background: rgba(0,0,0,0.2);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #aaa;
+            margin-top: 5px;
+        }
+
+        .grid-container {
+            display: grid;
+            gap: 2px;
+            margin: 0 auto;
+            background: rgba(0,0,0,0.3);
+            padding: 10px;
+            border-radius: 10px;
+            width: fit-content;
+        }
+
+        .cell {
+            width: 50px;
+            height: 50px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            position: relative;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+
+        .cell:hover {
+            border-color: rgba(255,255,255,0.3);
+        }
+
+        .cell-empty { background: rgba(255,255,255,0.08); }
+        .cell-wall { background: #2d3436; }
+        .cell-start { background: linear-gradient(135deg, #00b894, #00cec9); }
+        .cell-goal { background: linear-gradient(135deg, #fdcb6e, #e17055); }
+        .cell-trap { background: linear-gradient(135deg, #d63031, #e84393); }
+        .cell-agent { 
+            background: linear-gradient(135deg, #00d4ff, #7b2cbf);
+            box-shadow: 0 0 15px rgba(0,212,255,0.5);
+            animation: pulse 1s infinite;
+        }
+        .cell-path { background: rgba(0,212,255,0.3); }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .q-value-bar {
+            position: absolute;
+            bottom: 2px;
+            left: 2px;
+            right: 2px;
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(0,212,255,0.6);
+            transition: width 0.3s ease;
+        }
+
+        .q-values {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            font-size: 0.7em;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            right: 2px;
+        }
+
+        .q-val {
+            text-align: center;
+            color: rgba(255,255,255,0.7);
+        }
+
+        .log-container {
+            max-height: 200px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+        }
+
+        .log-entry {
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .log-entry.success { color: #00b894; }
+        .log-entry.fail { color: #d63031; }
+        .log-entry.info { color: #74b9ff; }
+
+        .legend {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 15px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9em;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+
+        .slider-container {
+            margin: 10px 0;
+        }
+
+        .slider-container label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255,255,255,0.1);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #00d4ff;
+            cursor: pointer;
+        }
+
+        .chart-container {
+            height: 150px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+            padding: 10px;
+            position: relative;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 8px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #aaa;
+        }
+
+        .mode-btn.active {
+            background: rgba(0,212,255,0.2);
+            border-color: #00d4ff;
+            color: #00d4ff;
+        }
+
+        .tooltip {
+            position: fixed;
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.85em;
+            pointer-events: none;
+            z-index: 1000;
+            border: 1px solid rgba(255,255,255,0.2);
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .main-layout { flex-direction: column; }
+            .cell { width: 40px; height: 40px; font-size: 1.2em; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Q-Learning 强化学习迷宫</h1>
+        <p class="subtitle">智能体通过试错学习，自主寻找最优路径到达目标</p>
+
+        <div class="main-layout">
+            <div class="left-panel">
+                <div class="panel">
+                    <div class="panel-title">🎮 控制面板</div>
+                    <div class="controls">
+                        <button class="btn-start" id="btnStart" onclick="startTraining()">
+                            ▶️ 开始训练
+                        </button>
+                        <button class="btn-pause" id="btnPause" onclick="pauseTraining()" disabled>
+                            ⏸️ 暂停
+                        </button>
+                        <button class="btn-stop" id="btnStop" onclick="stopTraining()" disabled>
+                            ⏹️ 结束
+                        </button>
+                        <button class="btn-reset" onclick="resetAll()">
+                            🔄 重置
+                        </button>
+                    </div>
+
+                    <div class="mode-selector">
+                        <button class="mode-btn active" onclick="setMode('train')" id="modeTrain">
+                            🎓 训练模式
+                        </button>
+                        <button class="mode-btn" onclick="setMode('play')" id="modePlay">
+                            🏃 演示模式
+                        </button>
+                    </div>
+
+                    <div class="slider-container">
+                        <label>⚡ 运行速度: <span id="speedValue">100</span>ms/步</label>
+                        <input type="range" id="speedSlider" min="10" max="500" value="100" 
+                               oninput="updateSpeed(this.value)">
+                    </div>
+
+                    <div class="slider-container">
+                        <label>🎯 探索率 (ε): <span id="epsilonValue">0.3</span></label>
+                        <input type="range" id="epsilonSlider" min="0" max="100" value="30" 
+                               oninput="updateEpsilon(this.value)">
+                    </div>
+
+                    <div class="slider-container">
+                        <label>📚 学习率 (α): <span id="alphaValue">0.5</span></label>
+                        <input type="range" id="alphaSlider" min="10" max="100" value="50" 
+                               oninput="updateAlpha(this.value)">
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-title">📊 运行统计</div>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-value" id="statEpisodes">0</div>
+                            <div class="stat-label">运行次数</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="statSuccess">0</div>
+                            <div class="stat-label">成功次数</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="statRate">0%</div>
+                            <div class="stat-label">成功率</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="statSteps">0</div>
+                            <div class="stat-label">平均步数</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="statBest">-</div>
+                            <div class="stat-label">最佳步数</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="statReward">0</div>
+                            <div class="stat-label">总奖励</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-title">📈 奖励曲线</div>
+                    <div class="chart-container">
+                        <canvas id="rewardChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-panel">
+                <div class="panel">
+                    <div class="panel-title">🗺️ 迷宫环境 (点击格子修改)</div>
+                    <div class="grid-container" id="grid"></div>
+                    <div class="legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: linear-gradient(135deg, #00b894, #00cec9);"></div>
+                            <span>起点 🤖</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: linear-gradient(135deg, #fdcb6e, #e17055);"></div>
+                            <span>目标 🎯</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #2d3436;"></div>
+                            <span>障碍 🧱</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: linear-gradient(135deg, #d63031, #e84393);"></div>
+                            <span>陷阱 💀</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: linear-gradient(135deg, #00d4ff, #7b2cbf);"></div>
+                            <span>智能体 ✨</span>
+                        </div>
+                    </div>
+                    <p style="text-align:center; margin-top:10px; font-size:0.85em; color:#888;">
+                        点击格子循环切换：空地 → 障碍 → 陷阱 → 空地
+                    </p>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-title">📝 运行日志</div>
+                    <div class="log-container" id="logContainer">
+                        <div class="log-entry info">准备就绪，点击"开始训练"启动强化学习...</div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-title">💡 实验心得</div>
+                    <div style="font-size:0.9em; line-height:1.8; color:#ccc;">
+                        <p><strong>Q-Learning 原理：</strong>智能体通过不断尝试，在每个状态-动作对中积累"Q值"。Q值越高表示该动作越优。</p>
+                        <p style="margin-top:10px;"><strong>关键参数：</strong></p>
+                        <ul style="margin-left:20px; margin-top:5px;">
+                            <li>探索率 ε：平衡探索新路径与利用已知最优策略</li>
+                            <li>学习率 α：控制新经验对旧知识的更新程度</li>
+                            <li>折扣因子 γ：未来奖励的衰减程度</li>
+                        </ul>
+                        <p style="margin-top:10px;"><strong>观察要点：</strong>初期智能体随机探索（高ε），随着训练进行逐渐收敛到最优路径，成功率逐步提升。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        // ==================== 游戏配置 ====================
+        const ROWS = 8;
+        const COLS = 8;
+        const ACTIONS = ['up', 'down', 'left', 'right'];
+        const ACTION_SYMBOLS = { up: '↑', down: '↓', left: '←', right: '→' };
+
+        // 奖励设置
+        const REWARDS = {
+            goal: 100,
+            trap: -50,
+            wall: -10,
+            step: -1,
+            out: -10
+        };
+
+        // ==================== 状态变量 ====================
+        let qTable = {};          // Q值表
+        let grid = [];            // 网格状态
+        let agentPos = { row: 0, col: 0 };
+        let startPos = { row: 0, col: 0 };
+        let goalPos = { row: 7, col: 7 };
+        let isRunning = false;
+        let isPaused = false;
+        let currentMode = 'train';
+        let speed = 100;
+        let epsilon = 0.3;
+        let alpha = 0.5;
+        let gamma = 0.9;
+
+        // 统计
+        let episodes = 0;
+        let successes = 0;
+        let totalSteps = 0;
+        let bestSteps = Infinity;
+        let totalReward = 0;
+        let rewardHistory = [];
+        let currentEpisodeReward = 0;
+        let currentEpisodeSteps = 0;
+
+        let animationId = null;
+        let timeoutId = null;
+
+        // ==================== 初始化 ====================
+        function initGrid() {
+            grid = [];
+            for (let r = 0; r < ROWS; r++) {
+                let row = [];
+                for (let c = 0; c < COLS; c++) {
+                    row.push('empty');
+                }
+                grid.push(row);
+            }
+
+            // 设置默认迷宫
+            grid[0][0] = 'start';
+            grid[7][7] = 'goal';
+
+            // 添加一些障碍物
+            const walls = [
+                [1,1], [1,2], [2,1], [3,3], [3,4], [4,3],
+                [5,5], [5,6], [6,5], [2,5], [4,1], [6,2]
+            ];
+            walls.forEach(([r,c]) => {
+                if (grid[r][c] === 'empty') grid[r][c] = 'wall';
+            });
+
+            // 添加陷阱
+            const traps = [[2,3], [5,2], [6,6], [3,6]];
+            traps.forEach(([r,c]) => {
+                if (grid[r][c] === 'empty') grid[r][c] = 'trap';
+            });
+
+            agentPos = { ...startPos };
+            initQTable();
+            renderGrid();
+        }
+
+        function initQTable() {
+            qTable = {};
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (grid[r][c] !== 'wall') {
+                        qTable[`${r},${c}`] = {
+                            up: 0, down: 0, left: 0, right: 0
+                        };
+                    }
+                }
+            }
+        }
+
+        // ==================== 渲染 ====================
+        function renderGrid() {
+            const container = document.getElementById('grid');
+            container.style.gridTemplateColumns = `repeat(${COLS}, 50px)`;
+            container.innerHTML = '';
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+
+                    const type = grid[r][c];
+
+                    if (r === agentPos.row && c === agentPos.col && isRunning) {
+                        cell.classList.add('cell-agent');
+                        cell.textContent = '🤖';
+                    } else if (type === 'start') {
+                        cell.classList.add('cell-start');
+                        cell.textContent = '🚀';
+                    } else if (type === 'goal') {
+                        cell.classList.add('cell-goal');
+                        cell.textContent = '🎯';
+                    } else if (type === 'wall') {
+                        cell.classList.add('cell-wall');
+                        cell.textContent = '🧱';
+                    } else if (type === 'trap') {
+                        cell.classList.add('cell-trap');
+                        cell.textContent = '💀';
+                    } else {
+                        cell.classList.add('cell-empty');
+                        // 显示Q值方向指示
+                        const qVals = qTable[`${r},${c}`];
+                        if (qVals) {
+                            const maxQ = Math.max(...Object.values(qVals));
+                            if (maxQ > 0) {
+                                const bestAction = Object.keys(qVals).find(a => qVals[a] === maxQ);
+                                cell.textContent = ACTION_SYMBOLS[bestAction];
+                                cell.style.opacity = 0.3 + (maxQ / 100) * 0.7;
+                            }
+                        }
+                    }
+
+                    cell.onclick = () => toggleCell(r, c);
+                    container.appendChild(cell);
+                }
+            }
+        }
+
+        function toggleCell(r, c) {
+            if (isRunning) return;
+            if ((r === startPos.row && c === startPos.col) || 
+                (r === goalPos.row && c === goalPos.col)) return;
+
+            const types = ['empty', 'wall', 'trap'];
+            const current = grid[r][c];
+            const next = types[(types.indexOf(current) + 1) % types.length];
+            grid[r][c] = next;
+            initQTable();
+            renderGrid();
+            addLog(`修改格子 (${r},${c}) 为: ${next === 'wall' ? '障碍' : next === 'trap' ? '陷阱' : '空地'}`, 'info');
+        }
+
+        // ==================== Q-Learning 核心 ====================
+        function getStateKey(pos) {
+            return `${pos.row},${pos.col}`;
+        }
+
+        function getValidActions(pos) {
+            const actions = [];
+            const dirs = {
+                up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1]
+            };
+
+            for (const [action, [dr, dc]] of Object.entries(dirs)) {
+                const nr = pos.row + dr;
+                const nc = pos.col + dc;
+                if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && grid[nr][nc] !== 'wall') {
+                    actions.push(action);
+                }
+            }
+            return actions;
+        }
+
+        function chooseAction(pos) {
+            const validActions = getValidActions(pos);
+            if (validActions.length === 0) return null;
+
+            // ε-贪婪策略
+            if (Math.random() < epsilon) {
+                return validActions[Math.floor(Math.random() * validActions.length)];
+            }
+
+            const qVals = qTable[getStateKey(pos)];
+            let bestAction = validActions[0];
+            let bestQ = qVals[bestAction];
+
+            for (const action of validActions) {
+                if (qVals[action] > bestQ) {
+                    bestQ = qVals[action];
+                    bestAction = action;
+                }
+            }
+
+            return bestAction;
+        }
+
+        function takeAction(pos, action) {
+            const dirs = {
+                up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1]
+            };
+            const [dr, dc] = dirs[action];
+            const newPos = { row: pos.row + dr, col: pos.col + dc };
+
+            // 撞墙或出界
+            if (newPos.row < 0 || newPos.row >= ROWS || newPos.col < 0 || newPos.col >= COLS) {
+                return { pos, reward: REWARDS.out, done: false };
+            }
+
+            const cellType = grid[newPos.row][newPos.col];
+
+            if (cellType === 'wall') {
+                return { pos, reward: REWARDS.wall, done: false };
+            }
+
+            if (cellType === 'goal') {
+                return { pos: newPos, reward: REWARDS.goal, done: true };
+            }
+
+            if (cellType === 'trap') {
+                return { pos: newPos, reward: REWARDS.trap, done: true };
+            }
+
+            return { pos: newPos, reward: REWARDS.step, done: false };
+        }
+
+        function updateQValue(state, action, reward, nextState) {
+            const qVals = qTable[state];
+            const nextQVals = qTable[nextState];
+
+            const currentQ = qVals[action];
+            const maxNextQ = nextQVals ? Math.max(...Object.values(nextQVals)) : 0;
+
+            qVals[action] = currentQ + alpha * (reward + gamma * maxNextQ - currentQ);
+        }
+
+        // ==================== 训练循环 ====================
+        async function runEpisode() {
+            agentPos = { ...startPos };
+            currentEpisodeReward = 0;
+            currentEpisodeSteps = 0;
+            const maxSteps = ROWS * COLS * 2;
+
+            while (currentEpisodeSteps < maxSteps) {
+                if (!isRunning) return;
+                if (isPaused) {
+                    await waitResume();
+                    if (!isRunning) return;
+                }
+
+                const action = chooseAction(agentPos);
+                if (!action) break;
+
+                const state = getStateKey(agentPos);
+                const result = takeAction(agentPos, action);
+
+                agentPos = result.pos;
+                currentEpisodeReward += result.reward;
+                currentEpisodeSteps++;
+
+                const nextState = getStateKey(agentPos);
+                updateQValue(state, action, result.reward, nextState);
+
+                // 更新显示
+                renderGrid();
+                updateStats();
+
+                if (result.done) {
+                    episodes++;
+                    totalSteps += currentEpisodeSteps;
+                    totalReward += currentEpisodeReward;
+                    rewardHistory.push(currentEpisodeReward);
+
+                    if (result.reward === REWARDS.goal) {
+                        successes++;
+                        if (currentEpisodeSteps < bestSteps) {
+                            bestSteps = currentEpisodeSteps;
+                        }
+                        addLog(`✅ 第${episodes}次: 成功到达目标! 步数:${currentEpisodeSteps} 奖励:${currentEpisodeReward.toFixed(1)}`, 'success');
+                    } else {
+                        addLog(`❌ 第${episodes}次: 掉入陷阱! 步数:${currentEpisodeSteps} 奖励:${currentEpisodeReward.toFixed(1)}`, 'fail');
+                    }
+
+                    drawChart();
+
+                    // 演示模式下只运行一次
+                    if (currentMode === 'play') {
+                        isRunning = false;
+                        updateButtons();
+                        return;
+                    }
+
+                    await sleep(speed * 3);
+                    return;
+                }
+
+                await sleep(speed);
+            }
+
+            // 超时
+            episodes++;
+            totalSteps += currentEpisodeSteps;
+            totalReward += currentEpisodeReward;
+            rewardHistory.push(currentEpisodeReward);
+            addLog(`⚠️ 第${episodes}次: 步数超限`, 'fail');
+            drawChart();
+
+            if (currentMode === 'play') {
+                isRunning = false;
+                updateButtons();
+            }
+        }
+
+        async function trainingLoop() {
+            while (isRunning) {
+                await runEpisode();
+                if (!isRunning) break;
+
+                // 训练模式下自动开始下一回合
+                if (currentMode === 'train') {
+                    // 逐渐降低探索率
+                    if (episodes > 0 && episodes % 50 === 0) {
+                        epsilon = Math.max(0.05, epsilon * 0.95);
+                        document.getElementById('epsilonSlider').value = Math.round(epsilon * 100);
+                        document.getElementById('epsilonValue').textContent = epsilon.toFixed(2);
+                        addLog(`📉 探索率自动降至 ${epsilon.toFixed(2)}`, 'info');
+                    }
+                }
+            }
+        }
+
+        // ==================== 控制函数 ====================
+        function startTraining() {
+            if (isRunning) return;
+            isRunning = true;
+            isPaused = false;
+            updateButtons();
+            addLog(`🚀 开始${currentMode === 'train' ? '训练' : '演示'}模式...`, 'info');
+            trainingLoop();
+        }
+
+        function pauseTraining() {
+            isPaused = !isPaused;
+            document.getElementById('btnPause').innerHTML = isPaused ? '▶️ 继续' : '⏸️ 暂停';
+            addLog(isPaused ? '⏸️ 训练已暂停' : '▶️ 训练已继续', 'info');
+        }
+
+        function stopTraining() {
+            isRunning = false;
+            isPaused = false;
+            if (timeoutId) clearTimeout(timeoutId);
+            updateButtons();
+            addLog('⏹️ 训练已停止', 'info');
+        }
+
+        function resetAll() {
+            stopTraining();
+            episodes = 0;
+            successes = 0;
+            totalSteps = 0;
+            bestSteps = Infinity;
+            totalReward = 0;
+            rewardHistory = [];
+            epsilon = 0.3;
+            document.getElementById('epsilonSlider').value = 30;
+            document.getElementById('epsilonValue').textContent = '0.3';
+            initGrid();
+            updateStats();
+            drawChart();
+            document.getElementById('logContainer').innerHTML = '<div class="log-entry info">已重置，准备开始新的训练...</div>';
+        }
+
+        function setMode(mode) {
+            if (isRunning) {
+                addLog('请先停止当前运行再切换模式', 'info');
+                return;
+            }
+            currentMode = mode;
+            document.getElementById('modeTrain').classList.toggle('active', mode === 'train');
+            document.getElementById('modePlay').classList.toggle('active', mode === 'play');
+            addLog(`切换到${mode === 'train' ? '训练' : '演示'}模式`, 'info');
+        }
+
+        // ==================== 辅助函数 ====================
+        function updateButtons() {
+            document.getElementById('btnStart').disabled = isRunning;
+            document.getElementById('btnPause').disabled = !isRunning;
+            document.getElementById('btnStop').disabled = !isRunning;
+            document.getElementById('btnPause').innerHTML = '⏸️ 暂停';
+        }
+
+        function updateStats() {
+            document.getElementById('statEpisodes').textContent = episodes;
+            document.getElementById('statSuccess').textContent = successes;
+            document.getElementById('statRate').textContent = episodes > 0 ? ((successes/episodes)*100).toFixed(1) + '%' : '0%';
+            document.getElementById('statSteps').textContent = episodes > 0 ? (totalSteps/episodes).toFixed(1) : '0';
+            document.getElementById('statBest').textContent = bestSteps === Infinity ? '-' : bestSteps;
+            document.getElementById('statReward').textContent = totalReward.toFixed(0);
+        }
+
+        function updateSpeed(val) {
+            speed = parseInt(val);
+            document.getElementById('speedValue').textContent = speed;
+        }
+
+        function updateEpsilon(val) {
+            epsilon = parseInt(val) / 100;
+            document.getElementById('epsilonValue').textContent = epsilon.toFixed(2);
+        }
+
+        function updateAlpha(val) {
+            alpha = parseInt(val) / 100;
+            document.getElementById('alphaValue').textContent = alpha.toFixed(2);
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => {
+                timeoutId = setTimeout(resolve, ms);
+            });
+        }
+
+        function waitResume() {
+            return new Promise(resolve => {
+                const check = setInterval(() => {
+                    if (!isPaused || !isRunning) {
+                        clearInterval(check);
+                        resolve();
+                    }
+                }, 100);
+            });
+        }
+
+        function addLog(msg, type) {
+            const container = document.getElementById('logContainer');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            container.appendChild(entry);
+            container.scrollTop = container.scrollHeight;
+
+            // 限制日志数量
+            while (container.children.length > 50) {
+                container.removeChild(container.firstChild);
+            }
+        }
+
+        // ==================== 图表 ====================
+        function drawChart() {
+            const canvas = document.getElementById('rewardChart');
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (rewardHistory.length < 2) return;
+
+            const padding = 30;
+            const w = canvas.width - padding * 2;
+            const h = canvas.height - padding * 2;
+
+            const minReward = Math.min(...rewardHistory);
+            const maxReward = Math.max(...rewardHistory);
+            const range = maxReward - minReward || 1;
+
+            // 绘制坐标轴
+            ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padding, padding);
+            ctx.lineTo(padding, canvas.height - padding);
+            ctx.lineTo(canvas.width - padding, canvas.height - padding);
+            ctx.stroke();
+
+            // 绘制曲线
+            ctx.strokeStyle = '#00d4ff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+
+            for (let i = 0; i < rewardHistory.length; i++) {
+                const x = padding + (i / (rewardHistory.length - 1)) * w;
+                const y = canvas.height - padding - ((rewardHistory[i] - minReward) / range) * h;
+
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // 绘制点
+            ctx.fillStyle = '#00d4ff';
+            for (let i = 0; i < rewardHistory.length; i += Math.max(1, Math.floor(rewardHistory.length / 20))) {
+                const x = padding + (i / (rewardHistory.length - 1)) * w;
+                const y = canvas.height - padding - ((rewardHistory[i] - minReward) / range) * h;
+                ctx.beginPath();
+                ctx.arc(x, y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 标签
+            ctx.fillStyle = '#aaa';
+            ctx.font = '10px sans-serif';
+            ctx.fillText(minReward.toFixed(0), 0, canvas.height - padding);
+            ctx.fillText(maxReward.toFixed(0), 0, padding + 10);
+            ctx.fillText('奖励曲线', canvas.width / 2 - 20, 15);
+        }
+
+        // ==================== 启动 ====================
+        initGrid();
+        updateStats();
+
+        // 窗口大小改变时重绘图表
+        window.addEventListener('resize', drawChart);
+    </script>
+</body>
+</html>
